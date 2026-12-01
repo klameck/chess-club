@@ -10,7 +10,6 @@ def order_moves(node, moves):
         if captured_piece is None:
             return 0
 
-        # Prefer capturing valuable pieces with less valuable ones.
         attacker = node.piece_at(move.from_square)
         values = [100, 320, 330, 500, 900, 20000]
 
@@ -19,7 +18,7 @@ def order_moves(node, moves):
 
         attacker_value = values[attacker[1]]
         victim_value = values[captured_piece[1]]
-
+        #prefer capturing good pices with cheap "price"
         return 10 * victim_value - attacker_value
 
     return sorted(moves, key=move_score, reverse=True)
@@ -32,13 +31,10 @@ def alpha_beta(node, depth, alpha = - float('inf'), beta =  float('inf')):
     if depth == 0:
             return evaluate2(node), None
     
-    possible_moves = node.get_legal_moves()
-    possible_moves = order_moves(node, possible_moves)
-
+    possible_moves = order_moves(node, node.get_legal_moves())
     best_move = None
 
     #leave node and terminal positions
-    
     if not possible_moves:
         if node.is_in_check(node.side_to_move):
             if node.side_to_move == WHITE:

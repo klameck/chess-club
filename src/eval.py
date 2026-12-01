@@ -43,7 +43,6 @@ def evaluate2(state):
             pieces = state.pieces[color][piece_type]
 
             while pieces:
-                # Extract the least significant set bit
                 square = (pieces & -pieces).bit_length() - 1
                 pieces &= pieces - 1
 
