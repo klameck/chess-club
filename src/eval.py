@@ -34,32 +34,24 @@ def evaluate(chessboard):
     return cum_score
 
 def evaluate2(state):
-
     score = 0
 
-    if state.is_stalemate():
-        return 0
-
-    #penalty for checkmate
-    if state.is_checkmate():
-        return -10000 if state.side_to_move == "WHITE" else 10000
-
-    for color in [WHITE, BLACK]:
-
-        # positive for white and negative for black
+    for color in (WHITE, BLACK):
         sign = 1 if color == WHITE else -1
 
-        for piece_type in PIECE_VALUES:
+        for piece_type, material in PIECE_VALUES.items():
+            pieces = state.pieces[color][piece_type]
 
-            for square in board.iter_bits(state.pieces[color][piece_type]):
+            while pieces:
+                # Extract the least significant set bit
+                square = (pieces & -pieces).bit_length() - 1
+                pieces &= pieces - 1
 
-                # material
-                material = PIECE_VALUES[piece_type]
-
-                # position
                 positional = POS_TABLES[color][piece_type][square]
 
-                score += sign * (material + positional * EVAL_FACTOR)
+                score += sign * (
+                    material + positional * EVAL_FACTOR
+                )
 
     return score
 

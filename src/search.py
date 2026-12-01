@@ -1,25 +1,54 @@
 import board
+from config import WHITE
 from eval import evaluate2
+nodes = 0
 
+def order_moves(node, moves):
+    def move_score(move):
+        captured_piece = node.piece_at(move.to_square)
 
-#### Problemo: 
-# Ich glaube die Positional tables sind teils falsch. Es kommen mainly negative evals raus, was nicht immer sinn ergibt.
+        if captured_piece is None:
+            return 0
 
+        # Prefer capturing valuable pieces with less valuable ones.
+        attacker = node.piece_at(move.from_square)
+        values = [100, 320, 330, 500, 900, 20000]
 
-def alpha_beta(node, depth, alpha = - float('inf'), beta =  float('inf')):    
-    maximizing = node.side_to_move == "WHITE"
+        if attacker is None:
+            return 0
+
+        attacker_value = values[attacker[1]]
+        victim_value = values[captured_piece[1]]
+
+        return 10 * victim_value - attacker_value
+
+    return sorted(moves, key=move_score, reverse=True)
+
+def alpha_beta(node, depth, alpha = - float('inf'), beta =  float('inf')):  
+
+    global nodes
+    nodes += 1
+
+    if depth == 0:
+            return evaluate2(node), None
+    
     possible_moves = node.get_legal_moves()
+    possible_moves = order_moves(node, possible_moves)
+
     best_move = None
 
     #leave node and terminal positions
-    if len(possible_moves) == 0:
     
+    if not possible_moves:
+        if node.is_in_check(node.side_to_move):
+            if node.side_to_move == WHITE:
+                return -100000 - depth, None
+            return 100000 + depth, None
+
         return 0, None
 
-    if depth == 0:
-        return evaluate2(node), None
 
-    if maximizing:
+    if node.side_to_move == WHITE: #MAX
         best_value = float("-inf")
 
         for move in possible_moves:
@@ -34,7 +63,7 @@ def alpha_beta(node, depth, alpha = - float('inf'), beta =  float('inf')):
 
             alpha = max(alpha, best_value)
 
-            if value >= beta:
+            if alpha >= beta:
                 break
         
         return best_value, best_move
@@ -53,16 +82,26 @@ def alpha_beta(node, depth, alpha = - float('inf'), beta =  float('inf')):
 
             beta = min(beta, best_value)
     
-            if value <= alpha:
+            if beta <= alpha:
                 break
         
         return best_value, best_move
 
 if __name__ == "__main__":
+    import time
+    from board import MagicBitBoard
 
-    board = board.MagicBitBoard()#"r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1")
-    board.print_board()
+    board = MagicBitBoard()
+
+    nodes = 0
+    start = time.time()
 
     score, move = alpha_beta(board, 3)
-    print(score, move)
 
+    elapsed = time.time() - start
+
+    print("Score:", score)
+    print("Best move:", move)
+    print("Nodes searched:", nodes)
+    print("Time:", round(elapsed, 3), "seconds")
+    print("Nodes per second:", round(nodes / elapsed))
