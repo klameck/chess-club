@@ -84,6 +84,37 @@ def alpha_beta(node, depth, alpha = - float('inf'), beta =  float('inf')):
         return best_value, best_move
 
 if __name__ == "__main__":
+    import cProfile
+    import pstats
+    from board import MagicBitBoard
+
+    position = MagicBitBoard()
+
+    nodes = 0
+
+    profiler = cProfile.Profile()
+    profiler.enable()
+
+    score, move = alpha_beta(position, 3)
+
+    profiler.disable()
+
+    print("\n--- Search results ---")
+    print("Score:", score)
+    print("Best move:", move)
+    print("Nodes searched:", nodes)
+
+    stats = pstats.Stats(profiler)
+    stats.strip_dirs()
+
+    print("\n--- Top 20 functions by cumulative time ---")
+    stats.sort_stats("cumulative").print_stats(20)
+
+    print("\n--- Top 20 functions by own execution time ---")
+    stats.sort_stats("tottime").print_stats(20)
+
+
+"""if __name__ == "__main__":
     import time
     from board import MagicBitBoard
 
@@ -92,7 +123,7 @@ if __name__ == "__main__":
     nodes = 0
     start = time.time()
 
-    score, move = alpha_beta(board, 3)
+    score, move = alpha_beta(board, 5)
 
     elapsed = time.time() - start
 
@@ -100,4 +131,4 @@ if __name__ == "__main__":
     print("Best move:", move)
     print("Nodes searched:", nodes)
     print("Time:", round(elapsed, 3), "seconds")
-    print("Nodes per second:", round(nodes / elapsed))
+    print("Nodes per second:", round(nodes / elapsed))"""
