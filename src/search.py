@@ -1,6 +1,6 @@
 import board
 from config import WHITE
-from eval import evaluate2
+from eval import evaluate3
 nodes = 0
 
 def order_moves(node, moves):
@@ -29,7 +29,7 @@ def alpha_beta(node, depth, alpha = - float('inf'), beta =  float('inf')):
     nodes += 1
 
     if depth == 0:
-            return evaluate2(node), None
+            return evaluate3(node), None
     
     possible_moves = order_moves(node, node.get_legal_moves())
     best_move = None
@@ -83,7 +83,7 @@ def alpha_beta(node, depth, alpha = - float('inf'), beta =  float('inf')):
         
         return best_value, best_move
 
-if __name__ == "__main__":
+"""if __name__ == "__main__":
     import cProfile
     import pstats
     from board import MagicBitBoard
@@ -109,12 +109,10 @@ if __name__ == "__main__":
 
     print("\n--- Top 20 functions by cumulative time ---")
     stats.sort_stats("cumulative").print_stats(20)
-
-    print("\n--- Top 20 functions by own execution time ---")
-    stats.sort_stats("tottime").print_stats(20)
+"""
 
 
-"""if __name__ == "__main__":
+if __name__ == "__main__":
     import time
     from board import MagicBitBoard
 
@@ -123,7 +121,7 @@ if __name__ == "__main__":
     nodes = 0
     start = time.time()
 
-    score, move = alpha_beta(board, 5)
+    score, move = alpha_beta(board, 3)
 
     elapsed = time.time() - start
 
@@ -131,4 +129,4 @@ if __name__ == "__main__":
     print("Best move:", move)
     print("Nodes searched:", nodes)
     print("Time:", round(elapsed, 3), "seconds")
-    print("Nodes per second:", round(nodes / elapsed))"""
+    print("Nodes per second:", round(nodes / elapsed))

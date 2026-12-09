@@ -1,6 +1,6 @@
 import board 
 
-from config import WHITE, BLACK, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, POS_TABLES
+from config import WHITE, BLACK, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, POS_TABLES, PIECE_TYPES
 
 EVAL_FACTOR = 2 # relational value between 
 
@@ -13,6 +13,23 @@ PIECE_VALUES = {
     KING: 0  # can't be captured anyways
 }
 
+
+MATERIAL_VALUES = [
+    PIECE_VALUES[piece_type]
+    for piece_type in range(PIECE_TYPES)
+]
+
+EVAL_TABLES = [
+    [
+        [
+            MATERIAL_VALUES[piece_type]
+            + POS_TABLES[color][piece_type][square] * EVAL_FACTOR
+            for square in range(64)
+        ]
+        for piece_type in range(PIECE_TYPES)
+    ]
+    for color in (WHITE, BLACK)
+]
 
 def evaluate(chessboard):
     mat_scores = [0,0] # assumes [WHITE, BLACK]
@@ -53,6 +70,28 @@ def evaluate2(state):
                 )
 
     return score
+
+
+def evaluate3(state):
+    """ more efficient evaluate2, using pre-calculated look-up table EVAL_TABLES """
+    score = 0
+
+    for color in (WHITE, BLACK):
+        sign = 1 if color == WHITE else -1
+
+        for piece_type in range(PIECE_TYPES):
+            bitboard = state.pieces[color][piece_type]
+            table = EVAL_TABLES[color][piece_type]
+
+            while bitboard:
+                bit = bitboard & -bitboard
+                square = bit.bit_length() - 1
+                bitboard ^= bit
+
+                score += sign * table[square]
+
+    return score
+
 
 if __name__ == "__main__":
     chessboard = board.MagicBitBoard()

@@ -8,3 +8,21 @@ improve, first minmax or alpha-beta search implementation
 
 ## Notes on numba
 use unsigned int for board to use full range
+
+
+Board optimization
+- numba reinhauen
+- ray attack sache
+- check zuerst
+- get legal moves verbessern
+
+Search
+- iterative deepening
+
+implement yield move rather than all move generation 
+sliding moves as bit operations
+Staged move generation (first generate captures, then killer moves, quiet moves)
+    - using masks?
+    - different when in check / not in check
+quiescence search
+

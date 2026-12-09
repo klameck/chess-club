@@ -22,6 +22,14 @@ BLACK_QUEENSIDE = 8
 
 ALL_CASTLING_RIGHTS = 15
 
+#look up tables for attacks
+KNIGHT_ATTACKS = [0] * 64
+KING_ATTACKS = [0] * 64
+PAWN_ATTACKS = [
+    [0] * 64,
+    [0] * 64
+]
+
 
 # ============================================================
 # CONSTANTS
@@ -78,7 +86,60 @@ KNIGHT_DIRECTIONS = (
     (2, -1),  (2, 1),
 )
 
+def init_leaper_attacks():
+    """initialize look up tables for attack by pawns, kings, and knights"""
 
+    for square in range(64):
+
+        rank = square // 8
+        file = square % 8
+
+        #knights
+        attacks = 0
+
+        for dr, df in KNIGHT_DIRECTIONS:
+
+            r = rank + dr
+            f = file + df
+
+            if 0 <= r < 8 and 0 <= f < 8:
+                target = r * 8 + f
+                attacks |= 1 << target
+
+        KNIGHT_ATTACKS[square] = attacks
+
+        #kings
+        attacks = 0
+
+        for dr, df in KING_DIRECTIONS:
+
+            r = rank + dr
+            f = file + df
+
+            if 0 <= r < 8 and 0 <= f < 8:
+                target = r * 8 + f
+                attacks |= 1 << target
+
+        KING_ATTACKS[square] = attacks
+
+        # pawns
+        for color in (WHITE, BLACK):
+
+            attacks = 0
+            direction = 1 if color == WHITE else -1
+
+            for df in (-1, 1):
+
+                r = rank + direction
+                f = file + df
+
+                if 0 <= r < 8 and 0 <= f < 8:
+                    target = r * 8 + f
+                    attacks |= 1 << target
+
+            PAWN_ATTACKS[color][square] = attacks
+
+init_leaper_attacks()
 # ============================================================
 # BITBOARD UTILITIES
 # ============================================================
@@ -182,7 +243,7 @@ class UndoState:
     halfmove_clock: int
     fullmove_number: int
     fen: str | None
-
+    occupancies: list[int]
 
 # ============================================================
 # BOARD
@@ -481,58 +542,16 @@ class MagicBitBoard():
 
     @staticmethod
     def knight_attacks(square: int) -> int:
-
-        attacks = 0
-        rank = get_rank(square)
-        file = get_file(square)
-
-        for dr, df in KNIGHT_DIRECTIONS:
-
-            r = rank + dr
-            f = file + df
-
-            if 0 <= r < 8 and 0 <= f < 8:
-                attacks |= 1 << (r * 8 + f)
-
-        return attacks
+        return KNIGHT_ATTACKS[square]
 
     @staticmethod
     def king_attacks(square: int) -> int:
-
-        attacks = 0
-        rank = get_rank(square)
-        file = get_file(square)
-
-        for dr, df in KING_DIRECTIONS:
-
-            r = rank + dr
-            f = file + df
-
-            if 0 <= r < 8 and 0 <= f < 8:
-                attacks |= 1 << (r * 8 + f)
-
-        return attacks
+        return KING_ATTACKS[square]
 
     @staticmethod
     def pawn_attacks(square: int, color: int) -> int:
-
-        attacks = 0
-
-        rank = get_rank(square)
-        file = get_file(square)
-
-        direction = 1 if color == WHITE else -1
-
-        for df in (-1, 1):
-
-            r = rank + direction
-            f = file + df
-
-            if 0 <= r < 8 and 0 <= f < 8:
-                attacks |= 1 << (r * 8 + f)
-
-        return attacks
-
+        return PAWN_ATTACKS[color][square]
+    
     @staticmethod
     def sliding_attacks(
         square: int,
@@ -593,70 +612,46 @@ class MagicBitBoard():
     # ATTACK DETECTION
     # ========================================================
 
-    def is_square_attacked(
-        self,
-        square: int,
-        by_color: int
-    ) -> bool:
+    def is_square_attacked(self, square: int, by_color: int) -> bool:
 
-        # Pawn attacks
-        pawns = self.pieces[by_color][PAWN]
+        target = 1 << square
 
-        for pawn_square in iter_bits(pawns):
+        # Pawns
+        if (
+            self.pieces[by_color][PAWN]
+            & self.pawn_attacks(square, 1 - by_color)
+        ):
+            return True
 
-            if self.pawn_attacks(pawn_square, by_color) & (1 << square):
-                return True
+        # Knights
+        if (
+            self.pieces[by_color][KNIGHT]
+            & self.knight_attacks(square)
+        ):
+            return True
 
-        # Knight attacks
-        knights = self.pieces[by_color][KNIGHT]
+        # King
+        if (
+            self.pieces[by_color][KING]
+            & self.king_attacks(square)
+        ):
+            return True
 
-        for knight_square in iter_bits(knights):
+        # Bishops and queens
+        if (
+            (self.pieces[by_color][BISHOP] |
+            self.pieces[by_color][QUEEN])
+            & self.bishop_attacks(square)
+        ):
+            return True
 
-            if self.knight_attacks(knight_square) & (1 << square):
-                return True
-
-        # King attacks
-        king = self.pieces[by_color][KING]
-
-        if king:
-            king_square = next(iter_bits(king))
-
-            if self.king_attacks(king_square) & (1 << square):
-                return True
-
-        # Bishop and queen diagonal attacks
-        diagonal = (
-            self.pieces[by_color][BISHOP] |
-            self.pieces[by_color][QUEEN]
-        )
-
-        for piece_square in iter_bits(diagonal):
-
-            attacks = self.sliding_attacks(
-                piece_square,
-                self.occupancies[BOTH],
-                BISHOP_DIRECTIONS
-            )
-
-            if attacks & (1 << square):
-                return True
-
-        # Rook and queen straight attacks
-        straight = (
-            self.pieces[by_color][ROOK] |
-            self.pieces[by_color][QUEEN]
-        )
-
-        for piece_square in iter_bits(straight):
-
-            attacks = self.sliding_attacks(
-                piece_square,
-                self.occupancies[BOTH],
-                ROOK_DIRECTIONS
-            )
-
-            if attacks & (1 << square):
-                return True
+        # Rooks and queens
+        if (
+            (self.pieces[by_color][ROOK] |
+            self.pieces[by_color][QUEEN])
+            & self.rook_attacks(square)
+        ):
+            return True
 
         return False
 
@@ -994,6 +989,7 @@ class MagicBitBoard():
             halfmove_clock=self.halfmove_clock,
             fullmove_number=self.fullmove_number,
             fen=self.fen,
+            occupancies=self.occupancies.copy(),
         )
 
     def restore_state(self, state: UndoState) -> None:
@@ -1008,8 +1004,7 @@ class MagicBitBoard():
         self.fullmove_number = state.fullmove_number
 
         self.fen = state.fen
-
-        self.update_occupancies()
+        self.occupancies = state.occupancies.copy()
 
     # ========================================================
     # MAKE MOVE
